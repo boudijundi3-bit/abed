@@ -137,7 +137,7 @@ tr.cu{cursor:pointer}tr.cu:hover{background:var(--soft)}
   <div class="results" id="res"></div>
  </div>
  <div class="acts">
-  <button class="btn" id="addB" title="Add a building that is missing from the map">+ Building</button>
+  <button class="btn" id="addB" title="Draw a building that is missing from the map">+ Building</button>
   <button class="btn" id="addS" title="Place a production station on the map">+ Station</button>
   <button class="btn" id="addL" title="Draw a transmission line or branch cable">+ Line</button>
   <button class="btn pri" id="ovB">Overview</button>
@@ -272,7 +272,7 @@ function centroid(c){let a=0,b=0;c.forEach(p=>{a+=p[0];b+=p[1]});return [+(a/c.l
 let fetched=[],busy=false,pendingLoad=false;
 const covered=bb=>fetched.some(f=>f.contains(bb));
 async function loadBuildings(){
- if(map.getZoom()<16){flash('Zoom in to see buildings',1600);return}
+ if(map.getZoom()<16)return;
  const bb=map.getBounds();if(covered(bb))return;
  if(busy){pendingLoad=true;return}
  busy=true;const big=bb.pad(.15);
@@ -296,7 +296,7 @@ async function loadBuildings(){
    fetched.push(big);ok=true;flash(n?`${n} buildings loaded`:'Area loaded');break;
   }catch(e){}
  }
- if(!ok)flash('Could not load buildings from OpenStreetMap. Move the map to try again.',4000);
+ if(!ok){flash('Base map buildings are slow to load. Retrying… You can still click any spot to add a building.',4500);setTimeout(loadBuildings,6000)}
  busy=false;if(pendingLoad){pendingLoad=false;loadBuildings()}
 }
 function drawOsm(key){
@@ -638,45 +638,74 @@ side.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[dat
 
 /* ---------- add modes ---------- */
 let draw=null;
-function setMode(m){
- if(mode==='l'&&m!=='l')endDraw(false);
+const MODEBTN={addB:'p',addS:'s',addL:'l'};
+function setMode(m,first){
+ if(draw&&m!==mode)endDraw(false);
  mode=mode===m?null:m;
- ['addB','addS','addL'].forEach(id=>$(id).classList.toggle('on',mode===({addB:'b',addS:'s',addL:'l'})[id]));
- const h=$('hint');h.style.display=mode&&mode!=='l'?'block':'none';
+ if(!mode&&draw)endDraw(false);
+ Object.entries(MODEBTN).forEach(([id,v])=>$(id).classList.toggle('on',mode===v));
+ const h=$('hint');h.style.display=mode==='s'||mode==='b'?'block':'none';
  h.textContent=mode==='b'?'Click on the map where the building is (Esc to cancel)':'Click on the map where the station is (Esc to cancel)';
  map.getContainer().style.cursor=mode?'crosshair':'';
- if(mode==='l'){draw={pts:[]};map.doubleClickZoom.disable();$('drawbar').style.display='flex';updDraw();flash('Click on the map to place the line points',3000)}
+ if(mode==='l'||mode==='p'){
+  map.closePopup();draw={kind:mode,pts:first?[first]:[]};map.doubleClickZoom.disable();
+  $('dDone').textContent=mode==='p'?'Finish building':'Finish line';
+  $('drawbar').style.display='flex';updDraw();
+  flash(mode==='p'?'Click each corner of the building, then Finish building':'Click on the map to place the line points',3500);
+ }
 }
 function updDraw(){
  drL.clearLayers();if(!draw)return;
- if(draw.pts.length>1)L.polyline(draw.pts,{color:'#fff',weight:5,dashArray:'8 6',interactive:false}).addTo(drL);
+ const poly=draw.kind==='p';
+ if(poly&&draw.pts.length>2)L.polygon(draw.pts,{color:'#ffe14d',weight:3,dashArray:'6 5',fillColor:'#22b24c',fillOpacity:.35,interactive:false}).addTo(drL);
+ else if(draw.pts.length>1)L.polyline(draw.pts,{color:poly?'#ffe14d':'#fff',weight:poly?3:5,dashArray:'8 6',interactive:false}).addTo(drL);
  draw.pts.forEach(p=>L.circleMarker(p,{radius:5,color:'#13202f',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(drL));
- $('dbt').textContent=`Drawing line: ${draw.pts.length} point${draw.pts.length===1?'':'s'}${draw.pts.length>1?' · '+lenTxt(lineLen(draw.pts)):''}`;
+ const n=draw.pts.length;
+ $('dbt').textContent=poly?`Drawing building: ${n} corner${n===1?'':'s'}`:`Drawing line: ${n} point${n===1?'':'s'}${n>1?' · '+lenTxt(lineLen(draw.pts)):''}`;
 }
 function endDraw(keep){
- const pts=draw?draw.pts:[];draw=null;drL.clearLayers();$('drawbar').style.display='none';map.doubleClickZoom.enable();
- if(keep){
-  if(pts.length<2){flash('A line needs at least 2 points');return}
-  const id=nextId('l','TL-',3);
-  S.lines[id]={id,type:'main',parent:'',station:'',name:'',voltage:'230/400 V (LV)',phases:'3-phase',ctype:'ABC aerial bundled',size:'',conductor:'Aluminium',ratedA:'',poles:'',status:'Active',date:'',notes:'',coords:pts};
-  // if the line starts or ends near another line, suggest it as a branch of that line
-  const near=Object.values(S.lines).find(l=>l.id!==id&&[pts[0],pts[pts.length-1]].some(p=>{const q=nearestOn(p,l.coords);return q&&map.distance(p,q)<15}));
-  if(near){S.lines[id].type='branch';S.lines[id].parent=near.id}
-  save(near?`Branch cable added, connected to ${near.id}`:'Line added');drawLine(id);openL(id);
+ const d=draw;draw=null;drL.clearLayers();$('drawbar').style.display='none';map.doubleClickZoom.enable();
+ if(!keep||!d)return;
+ const pts=d.pts;
+ if(d.kind==='p'){
+  const k='m'+Date.now();
+  S.buildings[k]=newB(k,centroid(pts),pts,{});save('Building added');drawReg(k);openB(k);return;
  }
+ const id=nextId('l','TL-',3);
+ S.lines[id]={id,type:'main',parent:'',station:'',name:'',voltage:'230/400 V (LV)',phases:'3-phase',ctype:'ABC aerial bundled',size:'',conductor:'Aluminium',ratedA:'',poles:'',status:'Active',date:'',notes:'',coords:pts};
+ const near=Object.values(S.lines).find(l=>l.id!==id&&[pts[0],pts[pts.length-1]].some(p=>{const q=nearestOn(p,l.coords);return q&&map.distance(p,q)<15}));
+ if(near){S.lines[id].type='branch';S.lines[id].parent=near.id}
+ save(near?`Branch cable added, connected to ${near.id}`:'Line added');drawLine(id);openL(id);
 }
+function addPoint(ll){const k='m'+Date.now();S.buildings[k]=newB(k,ll,null,{});save('Building added');drawReg(k);openB(k)}
 function mapClick(e){
  const ll=[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)];
- if(mode==='l'&&draw){draw.pts.push(ll);updDraw();return}
- if(mode==='b'){const k='m'+Date.now();sel=k;S.buildings[k]=newB(k,ll,null,{});save('Building added');drawReg(k);setMode('b');openB(k)}
+ if(draw){draw.pts.push(ll);updDraw();return}
+ if(mode==='b'){setMode('b');addPoint(ll)}
  else if(mode==='s'){const id=nextId('s','ST-',2);S.stations[id]={id,name:'',status:'Running',kva:'',gens:'',operator:'',phone:'',notes:'',lat:ll[0],lng:ll[1]};save('Station added');drawStations();setMode('s');openS(id)}
 }
-$('addB').onclick=()=>setMode('b');$('addS').onclick=()=>setMode('s');$('addL').onclick=()=>setMode('l');
+/* click on a spot with no mapped building: offer to add one there */
+function emptyPop(latlng){
+ const ll=[+latlng.lat.toFixed(6),+latlng.lng.toFixed(6)];
+ const html=`<div class="pp"><div class="row"><span class="chip gray">No building mapped here</span></div>
+ <h4>Add a building at this spot</h4>
+ <p class="note" style="margin:6px 0 0">Many Tripoli buildings are missing from the base map. Draw this building's outline (best), or add it as a point.</p>
+ <div class="bt2"><button class="g" data-pa="poly">Draw outline</button><button data-pa="pt">Add as point</button><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll[0]},${ll[1]}" target="_blank" rel="noopener">Street View</a></div></div>`;
+ const pp=L.popup({maxWidth:300}).setLatLng(latlng).setContent(html).openOn(map);
+ const el=pp.getElement();
+ if(el)el.addEventListener('click',ev=>{const t=ev.target.closest('[data-pa]');if(!t)return;map.closePopup();
+  if(t.dataset.pa==='poly')setMode('p',ll);else addPoint(ll)});
+}
+$('addB').onclick=()=>setMode('p');$('addS').onclick=()=>setMode('s');$('addL').onclick=()=>setMode('l');
 $('dUndo').onclick=()=>{if(draw){draw.pts.pop();updDraw()}};
-$('dDone').onclick=()=>{const keep=draw&&draw.pts.length>1;if(!keep){flash('Place at least 2 points first');return}endDraw(true);mode=null;$('addL').classList.remove('on');map.getContainer().style.cursor=''};
-$('dCancel').onclick=()=>setMode('l');
-map.on('click',e=>{if(mode)mapClick(e)});
-map.on('dblclick',()=>{if(mode==='l'&&draw&&draw.pts.length>1)$('dDone').click()});
+$('dDone').onclick=()=>{
+ if(!draw)return;const need=draw.kind==='p'?3:2;
+ if(draw.pts.length<need){flash(draw.kind==='p'?'Click at least 3 corners first':'Place at least 2 points first');return}
+ endDraw(true);mode=null;Object.keys(MODEBTN).forEach(id=>$(id).classList.remove('on'));map.getContainer().style.cursor='';
+};
+$('dCancel').onclick=()=>{if(mode)setMode(mode)};
+map.on('click',e=>{if(mode)return mapClick(e);if(map.getZoom()>=16)emptyPop(e.latlng);else flash('Zoom in to pick a building',1600)});
+map.on('dblclick',()=>{if(draw&&draw.pts.length>(draw.kind==='p'?2:1))$('dDone').click()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(mode);else if(side.classList.contains('open'))closeSide();$('res').style.display='none'}});
 map.on('moveend',()=>{clearTimeout(map._lt);map._lt=setTimeout(loadBuildings,400)});
 $('ovB').onclick=()=>openOverview(false);
