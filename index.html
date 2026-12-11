@@ -107,6 +107,17 @@ tr.cu{cursor:pointer}tr.cu:hover{background:var(--soft)}
 .note{font-size:12px;color:var(--mute)}
 .stmark{background:var(--amber);color:#fff;border:2px solid #fff;border-radius:8px;font:700 11px Poppins,sans-serif;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .leaflet-tooltip.bt{font:600 12px Poppins,sans-serif;padding:3px 7px}
+.leaflet-popup-content{margin:12px 14px;font:13px/1.4 Poppins,sans-serif;min-width:230px}
+.pp h4{margin:2px 0 0;font-size:16px;line-height:1.2}
+.pp .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.pp .sum{display:flex;gap:14px;margin:8px 0 6px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pp .sum b{display:block;font-size:17px}.pp .sum small{color:var(--mute);font-size:11.5px}
+.pp .tbl{max-height:190px;overflow:auto}
+.pp table{font-size:12.5px}.pp td,.pp th{padding:4px 4px}
+.pp .bt2{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.pp .bt2 a,.pp .bt2 button{height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#fff;font:600 12.5px Poppins,sans-serif;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+.pp .bt2 .p{background:var(--blue2);border-color:var(--blue2);color:#fff}
+.pp .bt2 .g{background:var(--green);border-color:var(--green);color:#fff}
 .leaflet-container{font-family:Poppins,sans-serif}
 @media(max-width:760px){
  .brand small{display:none}
@@ -145,7 +156,7 @@ tr.cu{cursor:pointer}tr.cu:hover{background:var(--soft)}
  <div id="map"></div>
  <div class="legend">
   <div><i style="background:rgba(34,178,76,.6);border:2px solid #178a39"></i>Building with panel board</div>
-  <div><i style="background:rgba(44,165,223,.12);border:1px solid #7fd3ff"></i>Building not connected yet</div>
+  <div><i style="background:#fff;border:1px dashed #9aa6b6"></i>Other buildings: click to view</div>
   <div><i style="background:#e07a00"></i>Production station</div>
   <div><i class="ln" style="background:var(--main)"></i>Main transmission line</div>
   <div><i class="ln" style="background:var(--branch)"></i>Branch cable</div>
@@ -251,7 +262,8 @@ L.control.scale({position:'bottomright',imperial:false}).addTo(map);
 
 const osm=new Map(),regLayers=new Map(),lnLayers=new Map();
 let sel=null,selType=null,mode=null;
-const UN={color:'#7fd3ff',weight:1.5,fillColor:'#2ca5df',fillOpacity:.12};
+const UN={stroke:false,fillColor:'#ffffff',fillOpacity:0};
+const UNH={stroke:true,color:'#ffffff',weight:2,fillColor:'#ffffff',fillOpacity:.18};
 const RG={color:'#178a39',weight:2,fillColor:'#22b24c',fillOpacity:.55};
 const HI={color:'#13202f',weight:4};
 function centroid(c){let a=0,b=0;c.forEach(p=>{a+=p[0];b+=p[1]});return [+(a/c.length).toFixed(6),+(b/c.length).toFixed(6)]}
@@ -289,8 +301,8 @@ async function loadBuildings(){
 }
 function drawOsm(key){
  const o=osm.get(key);if(!o||S.buildings[key])return;
- o.layer=L.polygon(o.coords,UN).on('click',e=>{L.DomEvent.stop(e);if(mode)return mapClick(e);openB(key)}).addTo(osmL);
- if(o.tags.name)o.layer.bindTooltip(o.tags.name,{className:'bt',direction:'top'});
+ o.layer=L.polygon(o.coords,UN).on('click',e=>{L.DomEvent.stop(e);if(mode)return mapClick(e);showPop(key,e.latlng)}).addTo(osmL);
+ o.layer.on('mouseover',()=>{if(!(sel===key&&selType==='b'))o.layer.setStyle(UNH)}).on('mouseout',()=>{if(!(sel===key&&selType==='b'))o.layer.setStyle(UN)});
 }
 
 /* ---------- registered buildings + connections ---------- */
@@ -313,8 +325,7 @@ function drawReg(key){
  const b=S.buildings[key];
  if(b){
   const ly=b.geom&&b.geom.length?L.polygon(b.geom,RG):L.circleMarker(b.center,{radius:9,color:'#178a39',weight:2,fillColor:'#22b24c',fillOpacity:.8});
-  ly.on('click',e=>{L.DomEvent.stop(e);if(mode)return mapClick(e);openB(key)});
-  ly.bindTooltip(`${b.name||b.id} · ${b.customers.length} customers · ${totA(b)} A`,{className:'bt',direction:'top'});
+  ly.on('click',e=>{L.DomEvent.stop(e);if(mode)return mapClick(e);showPop(key,e.latlng)});
   ly.addTo(regL);regLayers.set(key,ly);
   const o=osm.get(key);if(o&&o.layer){osmL.removeLayer(o.layer);o.layer=null}
  }
@@ -351,7 +362,7 @@ function drawStations(){
 function drawAll(){regL.clearLayers();regLayers.clear();Object.keys(S.buildings).forEach(k=>drawReg(k));drawLines();drawConns();drawStations();kpis()}
 function hilite(){
  regLayers.forEach((ly,k)=>ly.setStyle&&ly.setStyle(k===sel&&selType==='b'?{...RG,...HI}:RG));
- osm.forEach((o,k)=>o.layer&&o.layer.setStyle(k===sel&&selType==='b'?{...UN,...HI,fillOpacity:.25}:UN));
+ osm.forEach((o,k)=>o.layer&&o.layer.setStyle(k===sel&&selType==='b'?{...UNH,color:'#ffe14d',weight:3}:UN));
  lnLayers.forEach((o,k)=>o.ln.setStyle(lineStyle(S.lines[k],selType==='l'&&k===sel)));
 }
 
@@ -364,9 +375,36 @@ const opt=(arr,v)=>arr.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>
 function sOpts(v){return `<option value="">— None —</option>`+Object.values(S.stations).map(s=>`<option value="${esc(s.id)}"${s.id===v?' selected':''}>${esc(s.id)} · ${esc(s.name||'Station')}</option>`).join('')}
 function lOpts(v,except){return `<option value="">— None —</option>`+Object.values(S.lines).filter(l=>l.id!==except).map(l=>`<option value="${esc(l.id)}"${l.id===v?' selected':''}>${esc(l.id)} · ${esc(l.name||(l.type==='branch'?'Branch cable':'Main line'))}</option>`).join('')}
 function meter(p){if(p===null||isNaN(p))return '';const c=p>100?'r':p>85?'w':'';return `<div class="meter"><i class="${c}" style="width:${Math.min(100,p)}%"></i></div>`}
-const goB=b=>{map.flyTo(b.center,19);openB(b.osm)};
+const goB=b=>{map.flyTo(b.center,19);setTimeout(()=>showPop(b.osm,b.center),400)};
 const goS=s=>{map.flyTo([s.lat,s.lng],18);openS(s.id)};
 const goL=l=>{map.flyToBounds(L.latLngBounds(l.coords).pad(.2));openL(l.id)};
+
+/* ---------- building popup (quick specs) ---------- */
+let pop=null;
+function showPop(key,ll){
+ sel=key;selType='b';hilite();
+ const b=S.buildings[key];let html;
+ if(b){
+  const cs=b.customers;
+  html=`<div class="pp"><div class="row"><span class="chip">${esc(b.id)}</span><span class="note">Panel ${esc(b.pb.id)}</span></div>
+  <h4>${esc(b.name||'Unnamed building')}</h4>
+  <div class="sum"><div><b>${cs.length}</b><small>Clients</small></div><div><b>${totA(b)} A</b><small>Total breakers</small></div>${b.pb.mainA?`<div><b>${esc(b.pb.mainA)} A</b><small>Main breaker</small></div>`:''}</div>
+  ${cs.length?`<div class="tbl"><table><thead><tr><th>Client name</th><th class="n">Breaker</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${esc(c.name)}${c.status!=='Active'?` <span class="st ${esc(c.status)}">${esc(c.status)}</span>`:''}</td><td class="n"><b>${esc(c.amp)} A</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="note">No clients added yet.</div>'}
+  <div class="bt2"><button class="p" data-pa="open">Details / edit</button><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${b.center[0]},${b.center[1]}" target="_blank" rel="noopener">Street View</a></div></div>`;
+ }else{
+  const o=osm.get(key);const c=o?centroid(o.flat):[ll.lat,ll.lng];
+  html=`<div class="pp"><div class="row"><span class="chip gray">Not connected</span></div>
+  <h4>${esc((o&&o.tags.name)||'Building without panel board')}</h4>
+  <p class="note" style="margin:6px 0 0">No Energica panel board in this building yet.</p>
+  <div class="bt2"><button class="g" data-pa="reg">Register building</button><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c[0]},${c[1]}" target="_blank" rel="noopener">Street View</a></div></div>`;
+ }
+ pop=L.popup({maxWidth:320,autoPanPadding:[20,80]}).setLatLng(b?b.center:ll).setContent(html).openOn(map);
+ const el=pop.getElement();
+ if(el)el.addEventListener('click',e=>{const t=e.target.closest('[data-pa]');if(!t)return;
+  if(t.dataset.pa==='open'){map.closePopup();openB(key)}
+  else if(t.dataset.pa==='reg'){map.closePopup();sel=key;register();side.classList.add('open')}});
+}
+map.on('popupclose',()=>{if(selType==='b'&&!side.classList.contains('open')){sel=null;selType=null;hilite()}});
 
 /* ---------- building panel ---------- */
 function openB(key){
