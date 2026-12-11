@@ -136,7 +136,7 @@ tr.cu{cursor:pointer}tr.cu:hover{background:var(--soft)}
 'use strict';
 const KEY='energica-pg-network-v1';
 const AMPS=[2,3,5,6,10,15,16,20,25,32,40,50,63];
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OVERPASS=['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=(n,l)=>String(n).padStart(l,'0');
@@ -157,9 +157,8 @@ let flashT;function flash(m,t=1800){const s=$('status');s.textContent=m;s.style.
 const map=L.map('map',{zoomControl:false,maxZoom:20}).setView([34.4367,35.8361],17);
 L.control.zoom({position:'bottomright'}).addTo(map);
 const base={
- 'Map':L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,maxNativeZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap contributors © CARTO'}),
- 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar'}),
- 'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'})
+ 'Map':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'}),
+ 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar'})
 };
 base['Map'].addTo(map);
 L.control.layers(base,null,{position:'bottomright'}).addTo(map);
@@ -185,13 +184,15 @@ async function loadBuildings(){
  if(covered(bb))return;
  if(busy){pendingLoad=true;return}
  busy=true;
- const big=bb.pad(.35);
+ const big=bb.pad(.15);
  const q=`[out:json][timeout:30];(way["building"](${big.getSouth()},${big.getWest()},${big.getNorth()},${big.getEast()});relation["building"](${big.getSouth()},${big.getWest()},${big.getNorth()},${big.getEast()}););out geom;`;
  flash('Loading buildings…',60000);
  let ok=false;
  for(const url of OVERPASS){
   try{
-   const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),18000);
+   const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});
+   clearTimeout(tm);
    if(!r.ok)throw new Error(r.status);
    const j=await r.json();
    let n=0;
