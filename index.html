@@ -156,11 +156,14 @@ let flashT;function flash(m,t=1800){const s=$('status');s.textContent=m;s.style.
 /* ---------- map ---------- */
 const map=L.map('map',{zoomControl:false,maxZoom:20}).setView([34.4367,35.8361],17);
 L.control.zoom({position:'bottomright'}).addTo(map);
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const esri=(svc,o={})=>L.tileLayer(ESRI+svc+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,...o});
 const base={
- 'Map':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'}),
- 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar'})
+ 'Satellite with streets':L.layerGroup([esri('World_Imagery',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),esri('Reference/World_Transportation',{opacity:.9}),esri('Reference/World_Boundaries_and_Places')]),
+ 'Satellite only':esri('World_Imagery',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
+ 'Street map':esri('World_Street_Map',{attribution:'© Esri, HERE, Garmin, OpenStreetMap contributors'})
 };
-base['Map'].addTo(map);
+base['Satellite with streets'].addTo(map);
 L.control.layers(base,null,{position:'bottomright'}).addTo(map);
 L.control.scale({position:'bottomright',imperial:false}).addTo(map);
 
@@ -169,7 +172,7 @@ const osm=new Map();      // key -> {coords, tags, layer}
 const regLayers=new Map();// key -> layer
 let sel=null, selType=null, mode=null;
 
-const UN={color:'#2ca5df',weight:1,fillColor:'#2ca5df',fillOpacity:.1};
+const UN={color:'#7fd3ff',weight:1.5,fillColor:'#2ca5df',fillOpacity:.12};
 const RG={color:'#178a39',weight:2,fillColor:'#22b24c',fillOpacity:.55};
 const HI={color:'#13202f',weight:4};
 
