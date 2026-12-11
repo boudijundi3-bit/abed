@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energica Power Generation – Network Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#13202f;--mute:#5d6b7c;--line:#dfe5ee;--bg:#fff;--soft:#f3f6fa;--blue:#2ca5df;--blue2:#1f7fc4;--green:#22b24c;--red:#d62839;--amber:#e07a00}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 Poppins,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:3px solid var(--green);background:#fff;z-index:1000;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;line-height:1.1;margin-right:6px}
+.brand b{font-size:18px;letter-spacing:-.01em;color:var(--blue2)}
+.brand b span{color:var(--green)}
+.brand small{font-size:11.5px;color:var(--mute)}
+.search{position:relative;flex:1 1 260px;max-width:480px}
+.search input{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px 0 34px;font-size:15px;background:var(--soft)}
+.search svg{position:absolute;left:10px;top:11px}
+.results{position:absolute;top:44px;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(19,32,47,.15);max-height:360px;overflow:auto;display:none}
+.results button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-bottom:1px solid var(--soft);cursor:pointer}
+.results button:hover,.results button:focus{background:var(--soft)}
+.results small{color:var(--mute);display:block}
+.stats{display:flex;gap:14px;font-size:13px;color:var(--mute);white-space:nowrap}
+.stats b{color:var(--ink);font-size:15px}
+.acts{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.btn{height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--blue)}
+.btn.pri{background:var(--blue2);border-color:var(--blue2);color:#fff}
+.btn.grn{background:var(--green);border-color:var(--green);color:#fff}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.dng{color:var(--red);border-color:#f2c4ca}
+.btn.dng.arm{background:var(--red);color:#fff}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.menu{position:relative}
+.menu .drop{position:absolute;right:0;top:42px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(19,32,47,.15);padding:6px;display:none;min-width:220px;z-index:1100}
+.menu.open .drop{display:block}
+.drop button,.drop label{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:7px;cursor:pointer}
+.drop button:hover,.drop label:hover{background:var(--soft)}
+main{position:relative;overflow:hidden}
+#map{position:absolute;inset:0}
+.legend{position:absolute;left:12px;bottom:28px;z-index:500;background:#fff;border-radius:10px;padding:8px 12px;box-shadow:0 2px 10px rgba(19,32,47,.15);font-size:12.5px}
+.legend div{display:flex;align-items:center;gap:8px;margin:3px 0}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+#status{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:600;background:var(--ink);color:#fff;padding:7px 14px;border-radius:99px;font-size:13px;display:none;white-space:nowrap}
+#hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:600;background:var(--amber);color:#fff;padding:8px 16px;border-radius:99px;font-weight:600;display:none}
+aside{position:absolute;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;z-index:900;box-shadow:-6px 0 24px rgba(19,32,47,.18);transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column}
+aside.open{transform:none}
+.sh{padding:14px 16px 12px;border-bottom:1px solid var(--line);background:var(--ink);color:#fff}
+.sh .row1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.chip{display:inline-block;background:var(--green);color:#fff;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:5px}
+.chip.gray{background:#6b7a90}
+.sh h2{margin:6px 0 2px;font-size:20px;line-height:1.15}
+.sh p{margin:0;color:#c9d4e2;font-size:13px}
+.x{background:none;border:0;color:#fff;font-size:24px;line-height:1;cursor:pointer;width:36px;height:36px;border-radius:8px}
+.x:hover{background:rgba(255,255,255,.12)}
+.links{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.links a{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:8px;background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:13px}
+.links a.sv{background:var(--blue);color:#fff}
+.sb{overflow:auto;padding:4px 16px 24px;flex:1}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.kpi div{background:var(--soft);border-radius:9px;padding:8px 10px}
+.kpi b{display:block;font-size:19px}
+.kpi small{color:var(--mute);font-size:12px}
+h3{font-size:14px;margin:18px 0 8px;padding-bottom:5px;border-bottom:2px solid var(--blue);display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.grid .full{grid-column:1/-1}
+label.f{display:grid;gap:3px;font-size:12px;color:var(--mute);font-weight:500}
+label.f input,label.f select,label.f textarea{height:38px;border:1px solid var(--line);border-radius:8px;padding:0 9px;font-size:15px;color:var(--ink);background:#fff}
+label.f textarea{height:60px;padding:6px 9px;resize:vertical}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11.5px;color:var(--mute);font-weight:600;padding:6px 5px;border-bottom:1px solid var(--line)}
+td{padding:7px 5px;border-bottom:1px solid var(--soft);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.cu{cursor:pointer}tr.cu:hover{background:var(--soft)}
+.st{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;color:#fff;white-space:nowrap}
+.st.Active{background:var(--green)}.st.Suspended{background:var(--amber)}.st.Disconnected{background:var(--red)}
+.empty{color:var(--mute);background:var(--soft);border-radius:9px;padding:12px;text-align:center}
+.cform{background:var(--soft);border-radius:10px;padding:12px;margin:8px 0}
+.cform .bar{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.reg{padding:18px 0}
+.reg p{color:var(--mute)}
+.danger{margin-top:26px;padding-top:12px;border-top:1px dashed var(--line)}
+.stmark{background:var(--amber);color:#fff;border:2px solid #fff;border-radius:7px;font:700 11px Poppins,sans-serif;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.leaflet-tooltip.bt{font:600 12px Poppins,sans-serif;padding:3px 7px}
+.leaflet-container{font-family:Poppins,sans-serif}
+@media(max-width:760px){
+ .stats{display:none}.brand small{display:none}
+ aside{top:auto;height:72%;width:100%;transform:translateY(105%);border-radius:14px 14px 0 0}
+ aside.open{transform:none}
+ .legend{bottom:auto;top:10px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><b>ENER<span>G</span>ICA</b><small>Power Generation · Network Map</small></div>
+ <div class="search">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5d6b7c" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+  <input id="q" type="search" placeholder="Search building, customer, meter, panel or station ID" autocomplete="off" aria-label="Search">
+  <div class="results" id="res"></div>
+ </div>
+ <div class="stats"><span><b id="sB">0</b> buildings</span><span><b id="sC">0</b> customers</span><span><b id="sA">0</b> A total</span></div>
+ <div class="acts">
+  <button class="btn" id="addB" title="Add a building that is missing from the map">+ Building</button>
+  <button class="btn" id="addS" title="Place a production station on the map">+ Station</button>
+  <div class="menu" id="dm">
+   <button class="btn pri" id="dmb">Data ▾</button>
+   <div class="drop">
+    <button id="exJ">Export all data (JSON backup)</button>
+    <button id="exC">Export customers list (CSV / Excel)</button>
+    <label>Import data (JSON backup)<input type="file" id="imJ" accept=".json,application/json" hidden></label>
+   </div>
+  </div>
+ </div>
+</header>
+<main>
+ <div id="map"></div>
+ <div class="legend">
+  <div><i style="background:rgba(34,178,76,.6);border:2px solid #178a39"></i>Registered building</div>
+  <div><i style="background:rgba(44,165,223,.12);border:1px solid #2ca5df"></i>Building not registered yet</div>
+  <div><i style="background:#e07a00"></i>Production station</div>
+ </div>
+ <div id="status"></div>
+ <div id="hint"></div>
+ <aside id="side" aria-live="polite"></aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(()=>{
+'use strict';
+const KEY='energica-pg-network-v1';
+const AMPS=[2,3,5,6,10,15,16,20,25,32,40,50,63];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=(n,l)=>String(n).padStart(l,'0');
+
+/* ---------- data ---------- */
+let S=load();
+function blank(){return {buildings:{},stations:{},seq:{b:0,pb:0,c:0,s:0}}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.buildings&&d.stations&&d.seq)return d}catch(e){}return blank()}
+function save(msg){try{localStorage.setItem(KEY,JSON.stringify(S));if(msg)flash(msg)}catch(e){flash('Could not save in this browser. Export a backup now.',4000)}stats()}
+function nextId(k,pre,l){S.seq[k]=(S.seq[k]||0)+1;return pre+pad(S.seq[k],l)}
+const totA=b=>(b.customers||[]).filter(c=>c.status!=='Disconnected').reduce((s,c)=>s+(+c.amp||0),0);
+
+function stats(){const bs=Object.values(S.buildings);$('sB').textContent=bs.length;$('sC').textContent=bs.reduce((s,b)=>s+b.customers.length,0);$('sA').textContent=bs.reduce((s,b)=>s+totA(b),0).toLocaleString()}
+
+let flashT;function flash(m,t=1800){const s=$('status');s.textContent=m;s.style.display='block';clearTimeout(flashT);flashT=setTimeout(()=>s.style.display='none',t)}
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomControl:false,maxZoom:20}).setView([34.4367,35.8361],17);
+L.control.zoom({position:'bottomright'}).addTo(map);
+const base={
+ 'Map':L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,maxNativeZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap contributors © CARTO'}),
+ 'Satellite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar'}),
+ 'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'})
+};
+base['Map'].addTo(map);
+L.control.layers(base,null,{position:'bottomright'}).addTo(map);
+L.control.scale({position:'bottomright',imperial:false}).addTo(map);
+
+const osmL=L.layerGroup().addTo(map),regL=L.layerGroup().addTo(map),stL=L.layerGroup().addTo(map);
+const osm=new Map();      // key -> {coords, tags, layer}
+const regLayers=new Map();// key -> layer
+let sel=null, selType=null, mode=null;
+
+const UN={color:'#2ca5df',weight:1,fillColor:'#2ca5df',fillOpacity:.1};
+const RG={color:'#178a39',weight:2,fillColor:'#22b24c',fillOpacity:.55};
+const HI={color:'#13202f',weight:4};
+
+function centroid(c){let a=0,b=0;c.forEach(p=>{a+=p[0];b+=p[1]});return [+(a/c.length).toFixed(6),+(b/c.length).toFixed(6)]}
+
+/* ---------- OpenStreetMap buildings ---------- */
+let fetched=[], busy=false, pendingLoad=false;
+function covered(bb){return fetched.some(f=>f.contains(bb))}
+async function loadBuildings(){
+ if(map.getZoom()<16){flash('Zoom in to see buildings',1600);return}
+ const bb=map.getBounds();
+ if(covered(bb))return;
+ if(busy){pendingLoad=true;return}
+ busy=true;
+ const big=bb.pad(.35);
+ const q=`[out:json][timeout:30];(way["building"](${big.getSouth()},${big.getWest()},${big.getNorth()},${big.getEast()});relation["building"](${big.getSouth()},${big.getWest()},${big.getNorth()},${big.getEast()}););out geom;`;
+ flash('Loading buildings…',60000);
+ let ok=false;
+ for(const url of OVERPASS){
+  try{
+   const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+   if(!r.ok)throw new Error(r.status);
+   const j=await r.json();
+   let n=0;
+   (j.elements||[]).forEach(el=>{
+    const key=(el.type==='way'?'w':'r')+el.id;
+    if(osm.has(key))return;
+    let rings=[];
+    if(el.type==='way'&&el.geometry)rings=[el.geometry.map(g=>[g.lat,g.lon])];
+    else if(el.members)rings=el.members.filter(m=>m.role==='outer'&&m.geometry).map(m=>m.geometry.map(g=>[g.lat,g.lon]));
+    if(!rings.length)return;
+    osm.set(key,{coords:rings.length===1?rings[0]:rings,flat:rings[0],tags:el.tags||{},layer:null});
+    drawOsm(key);n++;
+   });
+   fetched.push(big);ok=true;
+   flash(n?`${n} buildings loaded`:'Area loaded');
+   break;
+  }catch(e){}
+ }
+ if(!ok)flash('Could not load buildings from OpenStreetMap. Move the map to try again.',4000);
+ busy=false;
+ if(pendingLoad){pendingLoad=false;loadBuildings()}
+}
+function drawOsm(key){
+ const o=osm.get(key);if(!o||S.buildings[key])return;
+ o.layer=L.polygon(o.coords,UN).on('click',e=>{L.DomEvent.stop(e);if(mode)return mapClick(e);openB(key)}).addTo(osmL);
+ if(o.tags.name)o.layer.bindTooltip(o.tags.name,{className:'bt',direction:'top'});
+}
+
+/* ---------- registered buildings ---------- */
+function drawReg(key){
+ const old=regLayers.get(key);if(old){regL.removeLayer(old);regLayers.delete(key)}
+ const b=S.buildings[key];if(!b)return;
+ let ly;
+ if(b.geom&&b.geom.length)ly=L.polygon(b.geom,RG);
+ else ly=L.circleMarker(b.center,{radius:9,color:'#178a39',weight:2,fillColor:'#22b24c',fillOpacity:.8});
+ ly.on('click',e=>{L.DomEvent.stop(e);if(mode)return mapClick(e);openB(key)});
+ ly.bindTooltip(`${b.name||b.id} · ${b.customers.length} customers · ${totA(b)} A`,{className:'bt',direction:'top'});
+ ly.addTo(regL);regLayers.set(key,ly);
+ const o=osm.get(key);if(o&&o.layer){osmL.removeLayer(o.layer);o.layer=null}
+ if(sel===key&&selType==='b')hilite();
+}
+function drawAll(){regL.clearLayers();regLayers.clear();Object.keys(S.buildings).forEach(drawReg);drawStations()}
+function hilite(){
+ regLayers.forEach((ly,k)=>ly.setStyle&&ly.setStyle(k===sel&&selType==='b'?{...RG,...HI}:RG));
+ osm.forEach((o,k)=>o.layer&&o.layer.setStyle(k===sel&&selType==='b'?{...UN,...HI,fillOpacity:.25}:UN));
+}
+
+/* ---------- stations ---------- */
+function drawStations(){
+ stL.clearLayers();
+ Object.values(S.stations).forEach(s=>{
+  const ic=L.divIcon({className:'',html:`<div class="stmark" style="width:34px;height:26px">${esc(s.id.replace('ST-',''))}</div>`,iconSize:[34,26],iconAnchor:[17,13]});
+  L.marker([s.lat,s.lng],{icon:ic,title:s.name||s.id}).on('click',e=>{L.DomEvent.stop(e);openS(s.id)}).bindTooltip(`${s.id} · ${s.name||'Station'}`,{className:'bt',direction:'top'}).addTo(stL);
+ });
+}
+
+/* ---------- side panel ---------- */
+const side=$('side');
+let cEdit=null; // customer index being edited, -1 for new
+function closeSide(){side.classList.remove('open');sel=null;selType=null;cEdit=null;hilite()}
+function svLinks(c){const ll=c[0]+','+c[1];return `<div class="links"><a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll}" target="_blank" rel="noopener">Street View</a><a href="https://www.google.com/maps/search/?api=1&query=${ll}" target="_blank" rel="noopener">Google Maps</a><a href="https://www.google.com/maps/dir/?api=1&destination=${ll}" target="_blank" rel="noopener">Directions</a></div>`}
+
+function openB(key){
+ sel=key;selType='b';cEdit=null;hilite();
+ const b=S.buildings[key];
+ if(!b){
+  const o=osm.get(key);const c=o?centroid(o.flat):map.getCenter();
+  const t=o?o.tags:{};
+  side.innerHTML=`<div class="sh"><div class="row1"><span class="chip gray">Not registered</span><button class="x" data-a="close" aria-label="Close">×</button></div>
+  <h2>${esc(t.name||'Unregistered building')}</h2><p>${esc([t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' ')||'Tripoli, Lebanon')} · ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</p>${svLinks(c)}</div>
+  <div class="sb"><div class="reg"><p>This building has no Energica record yet. Register it to give it a building ID and add its panel board and customers.</p>
+  <button class="btn grn" data-a="register">Register this building</button></div></div>`;
+  side.classList.add('open');return;
+ }
+ renderB();
+ side.classList.add('open');
+}
+function register(){
+ const o=osm.get(sel);
+ const geom=o?o.flat:null;const c=o?centroid(o.flat):[...Object.values(map.getCenter())];
+ const t=o?o.tags:{};
+ S.buildings[sel]={id:nextId('b','TRP-B-',4),osm:sel,name:t.name||'',street:[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' '),area:t['addr:suburb']||'',floors:t['building:levels']||'',station:'',notes:'',center:c,geom,
+  pb:{id:nextId('pb','PB-',4),location:'',mainA:'',cable:'',phase:'3-phase',date:'',status:'Active'},customers:[],created:new Date().toLocaleDateString('en-GB')};
+ save('Building registered');drawReg(sel);renderB();
+}
+function sOpts(v){return `<option value="">— None —</option>`+Object.values(S.stations).map(s=>`<option value="${esc(s.id)}"${s.id===v?' selected':''}>${esc(s.id)} · ${esc(s.name||'Station')}</option>`).join('')}
+function sel2(name,opts,v){return `<select data-f="${name}">`+opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')+`</select>`}
+
+function renderB(){
+ const b=S.buildings[sel];if(!b)return;
+ const act=b.customers.filter(c=>c.status==='Active').length;
+ side.innerHTML=`<div class="sh"><div class="row1"><span class="chip">${esc(b.id)}</span><button class="x" data-a="close" aria-label="Close">×</button></div>
+ <h2>${esc(b.name||'Unnamed building')}</h2><p>${esc([b.street,b.area].filter(Boolean).join(' · ')||'Tripoli, Lebanon')} · Panel ${esc(b.pb.id)}</p>${svLinks(b.center)}</div>
+ <div class="sb">
+  <div class="kpi"><div><b>${b.customers.length}</b><small>Customers (${act} active)</small></div><div><b>${totA(b)} A</b><small>Total subscribed</small></div><div><b>${esc(b.pb.mainA||'–')}${b.pb.mainA?' A':''}</b><small>Main breaker</small></div></div>
+  <h3>Building details</h3>
+  <div class="grid" data-g="b">
+   <label class="f full">Building name<input data-f="name" value="${esc(b.name)}" placeholder="e.g. Al Nour Building"></label>
+   <label class="f">Street<input data-f="street" value="${esc(b.street)}"></label>
+   <label class="f">Area / neighbourhood<input data-f="area" value="${esc(b.area)}" placeholder="e.g. Al Tal, Mina, Abou Samra"></label>
+   <label class="f">Floors<input data-f="floors" inputmode="numeric" value="${esc(b.floors)}"></label>
+   <label class="f">Fed from station<select data-f="station">${sOpts(b.station)}</select></label>
+   <label class="f">Owner / contact<input data-f="contact" value="${esc(b.contact||'')}"></label>
+   <label class="f">Contact phone<input data-f="phone" inputmode="tel" value="${esc(b.phone||'')}"></label>
+   <label class="f full">Notes<textarea data-f="notes">${esc(b.notes)}</textarea></label>
+  </div>
+  <h3>Panel board (distribution box)</h3>
+  <div class="grid" data-g="pb">
+   <label class="f">Panel board ID<input data-f="id" value="${esc(b.pb.id)}"></label>
+   <label class="f">Status${sel2('status',['Active','Maintenance','Off'],b.pb.status)}</label>
+   <label class="f">Location in building<input data-f="location" value="${esc(b.pb.location)}" placeholder="e.g. Ground floor entrance"></label>
+   <label class="f">Main breaker (A)<input data-f="mainA" inputmode="numeric" value="${esc(b.pb.mainA)}"></label>
+   <label class="f">Supply<select data-f="phase">${['1-phase','3-phase'].map(o=>`<option${o===b.pb.phase?' selected':''}>${o}</option>`).join('')}</select></label>
+   <label class="f">Feeder cable (mm²)<input data-f="cable" value="${esc(b.pb.cable)}" placeholder="e.g. 4×25"></label>
+   <label class="f">Installation date<input type="date" data-f="date" value="${esc(b.pb.date)}"></label>
+   <label class="f">Capacity used<input disabled value="${b.pb.mainA?Math.round(totA(b)/(+b.pb.mainA*(b.pb.phase==='3-phase'?3:1))*100)+' %':'Set main breaker'}"></label>
+  </div>
+  <h3>Customers <button class="btn grn" data-a="newc" style="height:32px">+ Add customer</button></h3>
+  <div id="cf"></div>
+  ${b.customers.length?`<div style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Name</th><th>Floor</th><th class="n">Amp</th><th>Meter</th><th>Status</th></tr></thead><tbody>
+  ${b.customers.map((c,i)=>`<tr class="cu" data-a="editc" data-i="${i}" tabindex="0"><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.name)}<br><small style="color:var(--mute)">${esc(c.phone)}</small></td><td>${esc(c.floor)}</td><td class="n"><b>${esc(c.amp)} A</b></td><td>${esc(c.meter)}</td><td><span class="st ${esc(c.status)}">${esc(c.status)}</span></td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="empty">No customers yet. Add the first customer of this panel board.</div>`}
+  <div class="danger"><button class="btn dng" data-a="delb">Delete building record</button></div>
+ </div>`;
+ if(cEdit!==null)renderCForm();
+}
+function renderCForm(){
+ const b=S.buildings[sel];const box=$('cf');if(!box)return;
+ const c=cEdit===-1?{id:'(new)',name:'',phone:'',floor:'',amp:5,phase:'1-phase',meter:'',start:'',status:'Active',notes:''}:b.customers[cEdit];
+ box.innerHTML=`<div class="cform"><b>${cEdit===-1?'New customer':'Edit customer '+esc(c.id)}</b>
+ <div class="grid" style="margin-top:8px">
+  <label class="f full">Full name<input id="c_name" value="${esc(c.name)}"></label>
+  <label class="f">Phone<input id="c_phone" inputmode="tel" value="${esc(c.phone)}"></label>
+  <label class="f">Floor / apartment<input id="c_floor" value="${esc(c.floor)}" placeholder="e.g. 3 / Apt 7"></label>
+  <label class="f">Ampere (A)<input id="c_amp" type="number" min="1" max="400" list="ampl" value="${esc(c.amp)}"><datalist id="ampl">${AMPS.map(a=>`<option value="${a}">`).join('')}</datalist></label>
+  <label class="f">Supply<select id="c_phase">${['1-phase','3-phase'].map(o=>`<option${o===c.phase?' selected':''}>${o}</option>`).join('')}</select></label>
+  <label class="f">Meter number<input id="c_meter" value="${esc(c.meter)}"></label>
+  <label class="f">Breaker no. in panel<input id="c_brk" value="${esc(c.brk||'')}" placeholder="e.g. B-07"></label>
+  <label class="f">Start date<input id="c_start" type="date" value="${esc(c.start)}"></label>
+  <label class="f">Status<select id="c_status">${['Active','Suspended','Disconnected'].map(o=>`<option${o===c.status?' selected':''}>${o}</option>`).join('')}</select></label>
+  <label class="f full">Notes<input id="c_notes" value="${esc(c.notes)}"></label>
+ </div>
+ <div class="bar"><button class="btn grn" data-a="savec">Save customer</button><button class="btn" data-a="cancelc">Cancel</button>${cEdit!==-1?'<button class="btn dng" data-a="delc" style="margin-left:auto">Delete</button>':''}</div></div>`;
+ box.scrollIntoView({block:'nearest'});$('c_name').focus();
+}
+function saveC(){
+ const b=S.buildings[sel];const v=id=>$(id).value.trim();
+ if(!v('c_name')){flash('Enter the customer name');$('c_name').focus();return}
+ const amp=+v('c_amp');if(!(amp>0)){flash('Enter the ampere');$('c_amp').focus();return}
+ const d={name:v('c_name'),phone:v('c_phone'),floor:v('c_floor'),amp,phase:v('c_phase'),meter:v('c_meter'),brk:v('c_brk'),start:v('c_start'),status:v('c_status'),notes:v('c_notes')};
+ if(d.meter){const dup=findMeter(d.meter,cEdit===-1?null:b.customers[cEdit].id);if(dup){flash(`Meter ${d.meter} is already used by ${dup}`,3500);return}}
+ if(cEdit===-1)b.customers.push({id:nextId('c','C-',5),...d});else Object.assign(b.customers[cEdit],d);
+ cEdit=null;save('Customer saved');drawReg(sel);renderB();
+}
+function findMeter(m,except){for(const b of Object.values(S.buildings))for(const c of b.customers)if(c.meter===m&&c.id!==except)return `${c.id} (${b.id})`;return null}
+
+/* station panel */
+function openS(id){
+ sel=id;selType='s';hilite();const s=S.stations[id];if(!s)return;
+ const fed=Object.values(S.buildings).filter(b=>b.station===id);
+ const cust=fed.reduce((a,b)=>a+b.customers.length,0),amps=fed.reduce((a,b)=>a+totA(b),0);
+ side.innerHTML=`<div class="sh"><div class="row1"><span class="chip" style="background:var(--amber)">${esc(s.id)}</span><button class="x" data-a="close" aria-label="Close">×</button></div>
+ <h2>${esc(s.name||'Production station')}</h2><p>${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</p>${svLinks([s.lat,s.lng])}</div>
+ <div class="sb"><div class="kpi"><div><b>${fed.length}</b><small>Buildings fed</small></div><div><b>${cust}</b><small>Customers</small></div><div><b>${amps} A</b><small>Total load</small></div></div>
+ <h3>Station details</h3>
+ <div class="grid" data-g="s">
+  <label class="f full">Station name<input data-f="name" value="${esc(s.name)}"></label>
+  <label class="f">Generator capacity (kVA)<input data-f="kva" inputmode="numeric" value="${esc(s.kva)}"></label>
+  <label class="f">Number of generators<input data-f="gens" inputmode="numeric" value="${esc(s.gens)}"></label>
+  <label class="f">Operator / responsible<input data-f="operator" value="${esc(s.operator)}"></label>
+  <label class="f">Phone<input data-f="phone" inputmode="tel" value="${esc(s.phone)}"></label>
+  <label class="f full">Notes<textarea data-f="notes">${esc(s.notes)}</textarea></label>
+ </div>
+ <h3>Buildings fed from this station</h3>
+ ${fed.length?`<table><thead><tr><th>Building</th><th>Panel</th><th class="n">Customers</th><th class="n">Amp</th></tr></thead><tbody>${fed.map(b=>`<tr class="cu" data-a="gob" data-k="${esc(b.osm)}" tabindex="0"><td><b>${esc(b.id)}</b><br>${esc(b.name)}</td><td>${esc(b.pb.id)}</td><td class="n">${b.customers.length}</td><td class="n">${totA(b)} A</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No buildings linked yet. Open a building and choose this station under "Fed from station".</div>'}
+ <div class="danger"><button class="btn dng" data-a="dels">Delete station</button></div></div>`;
+ side.classList.add('open');
+}
+
+/* events in panel */
+side.addEventListener('change',e=>{
+ const f=e.target.dataset.f,g=e.target.closest('[data-g]');if(!f||!g)return;
+ const v=e.target.value.trim();
+ if(g.dataset.g==='s'){S.stations[sel][f]=v;save('Saved');drawStations();return}
+ const b=S.buildings[sel];
+ if(g.dataset.g==='b')b[f]=v;else b.pb[f]=v;
+ save('Saved');drawReg(sel);renderB();
+});
+let armT;
+function arm(btn,fn){if(btn.classList.contains('arm')){fn();return}btn.classList.add('arm');const t=btn.textContent;btn.textContent='Click again to confirm';clearTimeout(armT);armT=setTimeout(()=>{btn.classList.remove('arm');btn.textContent=t},3000)}
+side.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
+ if(a==='close')closeSide();
+ else if(a==='register')register();
+ else if(a==='newc'){cEdit=-1;renderCForm()}
+ else if(a==='editc'){cEdit=+el.dataset.i;renderCForm()}
+ else if(a==='cancelc'){cEdit=null;$('cf').innerHTML=''}
+ else if(a==='savec')saveC();
+ else if(a==='delc')arm(el,()=>{S.buildings[sel].customers.splice(cEdit,1);cEdit=null;save('Customer deleted');drawReg(sel);renderB()});
+ else if(a==='delb')arm(el,()=>{const k=sel;delete S.buildings[k];save('Building record deleted');drawReg(k);drawOsm(k);closeSide()});
+ else if(a==='dels')arm(el,()=>{Object.values(S.buildings).forEach(b=>{if(b.station===sel)b.station=''});delete S.stations[sel];save('Station deleted');drawStations();closeSide()});
+ else if(a==='gob'){const b=S.buildings[el.dataset.k];if(b){map.flyTo(b.center,19);openB(el.dataset.k)}}
+});
+side.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr[data-a]'))e.target.click()});
+
+/* ---------- add modes ---------- */
+function setMode(m){
+ mode=mode===m?null:m;
+ $('addB').classList.toggle('on',mode==='b');$('addS').classList.toggle('on',mode==='s');
+ const h=$('hint');h.style.display=mode?'block':'none';
+ h.textContent=mode==='b'?'Click on the map where the building is (Esc to cancel)':'Click on the map where the station is (Esc to cancel)';
+ map.getContainer().style.cursor=mode?'crosshair':'';
+}
+function mapClick(e){
+ const ll=[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)];
+ if(mode==='b'){const k='m'+Date.now();sel=k;S.buildings[k]={id:nextId('b','TRP-B-',4),osm:k,name:'',street:'',area:'',floors:'',station:'',notes:'',center:ll,geom:null,pb:{id:nextId('pb','PB-',4),location:'',mainA:'',cable:'',phase:'3-phase',date:'',status:'Active'},customers:[],created:new Date().toLocaleDateString('en-GB')};save('Building added');drawReg(k);setMode('b');openB(k)}
+ else if(mode==='s'){const id=nextId('s','ST-',2);S.stations[id]={id,name:'',kva:'',gens:'',operator:'',phone:'',notes:'',lat:ll[0],lng:ll[1]};save('Station added');drawStations();setMode('s');openS(id)}
+}
+$('addB').onclick=()=>setMode('b');$('addS').onclick=()=>setMode('s');
+map.on('click',e=>{if(mode)mapClick(e)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode)setMode(mode);else if(side.classList.contains('open'))closeSide();$('res').style.display='none'}});
+map.on('moveend',()=>{clearTimeout(map._lt);map._lt=setTimeout(loadBuildings,400)});
+
+/* ---------- search ---------- */
+const q=$('q'),res=$('res');
+q.addEventListener('input',()=>{
+ const t=q.value.trim().toLowerCase();if(t.length<2){res.style.display='none';return}
+ const out=[];
+ Object.values(S.stations).forEach(s=>{if((s.id+' '+s.name).toLowerCase().includes(t))out.push({l:`${s.id} · ${s.name||'Station'}`,s:'Production station',go:()=>{map.flyTo([s.lat,s.lng],18);openS(s.id)}})});
+ Object.values(S.buildings).forEach(b=>{
+  if([b.id,b.name,b.street,b.area,b.pb.id].join(' ').toLowerCase().includes(t))out.push({l:`${b.id} · ${b.name||'Unnamed building'}`,s:`Building · Panel ${b.pb.id} · ${b.customers.length} customers`,go:()=>{map.flyTo(b.center,19);openB(b.osm)}});
+  b.customers.forEach((c,i)=>{if([c.id,c.name,c.meter,c.phone].join(' ').toLowerCase().includes(t))out.push({l:`${c.id} · ${c.name}`,s:`Customer · ${c.amp} A · Meter ${c.meter||'–'} · ${b.name||b.id}`,go:()=>{map.flyTo(b.center,19);openB(b.osm);cEdit=i;renderCForm()}})});
+ });
+ res.innerHTML=out.length?out.slice(0,15).map((r,i)=>`<button data-i="${i}">${esc(r.l)}<small>${esc(r.s)}</small></button>`).join(''):'<button disabled>No match in Energica records</button>';
+ res.style.display='block';res._out=out;
+});
+res.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;res._out[+b.dataset.i].go();res.style.display='none';q.blur()});
+document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.style.display='none';if(!e.target.closest('#dm'))$('dm').classList.remove('open')});
+
+/* ---------- data menu ---------- */
+$('dmb').onclick=()=>$('dm').classList.toggle('open');
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1,2)}-${pad(d.getDate(),2)}`};
+$('exJ').onclick=()=>{download(`energica-network-${stamp()}.json`,JSON.stringify(S,null,1),'application/json');$('dm').classList.remove('open')};
+$('exC').onclick=()=>{
+ const rows=[['Customer ID','Customer name','Phone','Floor / apt','Ampere','Supply','Meter no.','Breaker no.','Start date','Status','Building ID','Building name','Street','Area','Panel board ID','Station','Latitude','Longitude','Notes']];
+ Object.values(S.buildings).forEach(b=>b.customers.forEach(c=>rows.push([c.id,c.name,c.phone,c.floor,c.amp,c.phase,c.meter,c.brk||'',c.start,c.status,b.id,b.name,b.street,b.area,b.pb.id,b.station,b.center[0],b.center[1],c.notes])));
+ const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+ download(`energica-customers-${stamp()}.csv`,csv,'text/csv');$('dm').classList.remove('open');
+};
+$('imJ').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.buildings||!d.stations||!d.seq)throw 0;S=d;save('Data imported');closeSide();osmL.clearLayers();osm.clear();fetched=[];drawAll();loadBuildings()}catch(err){flash('This file is not an Energica backup',3000)}};
+ r.readAsText(f);e.target.value='';$('dm').classList.remove('open');
+};
+
+/* ---------- start ---------- */
+drawAll();stats();loadBuildings();
+/* published data: if this page is hosted next to a data.json file and this browser has no records yet, load it */
+if(!Object.keys(S.buildings).length&&!Object.keys(S.stations).length&&location.protocol.startsWith('http')){
+ fetch('data.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.buildings&&d.stations&&d.seq){S=d;save('Network data loaded');drawAll()}}).catch(()=>{});
+}
+})();
+</script>
+</body>
+</html>
